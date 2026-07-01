@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carrinho — TechMart</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="page-wrap">
+    <h1 class="page-title">Carrinho de compras</h1>
+    <p class="page-subtitle">Revise seus itens e finalize a compra</p>
+    <div id="cart-content"></div>
+    <div id="checkout-result"></div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/cart.js"></script>
+  <script src="/js/checkout.js"></script>
+  <script>
+    Layout.init('cart');
+
+    function renderCart() {
+      const cart = Cart.get();
+      const container = document.getElementById('cart-content');
+
+      if (cart.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">🛒</div>
+            <p>Seu carrinho está vazio.</p>
+            <a href="/" class="btn btn-primary" style="margin-top:1rem">Ver produtos</a>
+          </div>`;
+        return;
+      }
+
+      const subtotal = Cart.total();
+      const shipping = subtotal >= 200 ? 0 : 19.90;
+      const total = subtotal + shipping;
+
+      container.innerHTML = `
+        <div class="cart-layout" id="cart-layout">
+          <div>
+            <table class="cart-table">
+              <thead>
+                <tr>
+                  <th>Produto</th>
+                  <th>Preço</th>
+                  <th>Qtd</th>
+                  <th>Subtotal</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${cart.map(item => `
+                  <tr>
+                    <td><span class="cart-item-name">${item.name}</span></td>
+                    <td>${formatPrice(item.price)}</td>
+                    <td>
+                      <input type="number" class="qty-control" value="${item.qty}" min="1"
+                        onchange="Cart.updateQty(${item.productId}, parseInt(this.value)); renderCart()">
+                    </td>
+                    <td><strong>${formatPrice(item.price * item.qty)}</strong></td>
+                    <td><button class="btn btn-danger" style="padding:0.4rem 0.7rem" onclick="Cart.remove(${item.productId}); renderCart()">✕</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="checkout-panel">
+            <h3>Resumo do pedido</h3>
+            <div class="checkout-line"><span>Subtotal</span><span>${formatPrice(subtotal)}</span></div>
+            <div class="checkout-line"><span>Frete</span><span>${shipping === 0 ? 'Grátis' : formatPrice(shipping)}</span></div>
+            <div class="checkout-line total"><span>Total</span><span>${formatPrice(total)}</span></div>
+
+            <h3 style="margin-top:1.5rem;font-size:0.95rem">Endereço de entrega</h3>
+            <div class="form-group">
+              <label for="ship-street">Rua e número</label>
+              <input type="text" id="ship-street" placeholder="Rua das Flores, 123">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="ship-city">Cidade / UF</label>
+                <input type="text" id="ship-city" placeholder="São Paulo, SP">
+              </div>
+              <div class="form-group">
+                <label for="ship-zip">CEP</label>
+                <input type="text" id="ship-zip" placeholder="01310-100">
+              </div>
+            </div>
+
+            <button id="checkout-btn" class="btn btn-success btn-block" style="margin-top:0.5rem;padding:0.9rem" onclick="checkout()">
+              Confirmar pagamento
+            </button>
+            <p style="font-size:0.78rem;color:var(--muted);text-align:center;margin-top:0.75rem">
+              Pagamento simulado — ambiente de demonstração
+            </p>
+          </div>
+        </div>`;
+    }
+
+    renderCart();
+  </script>
+</body>
+</html>

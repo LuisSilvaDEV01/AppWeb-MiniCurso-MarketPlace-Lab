@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — TechMart</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="/" class="logo"><span class="logo-icon">⚡</span><span class="logo-text">TechMart</span></a>
+      <nav class="main-nav">
+        <a href="/">← Voltar à loja</a>
+      </nav>
+      <span id="user-info" class="user-chip"></span>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <div class="admin-header">
+      <h1>Painel Administrativo</h1>
+      <p>Gerenciamento de usuários, pedidos e estatísticas da loja</p>
+    </div>
+
+    <div id="alert"></div>
+
+    <div class="admin-grid" id="stats">
+      <div class="stat-card"><div class="number" id="stat-users">-</div><div class="label">Usuários</div></div>
+      <div class="stat-card"><div class="number" id="stat-orders">-</div><div class="label">Pedidos</div></div>
+      <div class="stat-card"><div class="number" id="stat-revenue">-</div><div class="label">Receita</div></div>
+      <div class="stat-card"><div class="number" id="stat-products">-</div><div class="label">Produtos</div></div>
+    </div>
+
+    <h2>Usuários cadastrados</h2>
+    <div style="overflow-x:auto;margin-bottom:2rem">
+      <table class="admin-table" id="users-table">
+        <thead>
+          <tr><th>ID</th><th>Email</th><th>Senha</th><th>Nome</th><th>Perfil</th><th>Ações</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <h2>Pedidos</h2>
+    <div style="overflow-x:auto">
+      <table class="admin-table" id="orders-table">
+        <thead>
+          <tr><th>ID</th><th>Cliente</th><th>Total</th><th>Status</th><th>Data</th><th>Alterar status</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </main>
+
+  <footer class="site-footer" style="margin-top:3rem">
+    <div class="footer-copy" style="border:none;padding:0">TechMart Admin Panel</div>
+  </footer>
+
+  <script src="/js/ui.js"></script>
+  <script src="/js/api.js"></script>
+  <script>
+    async function loadAdmin() {
+      try {
+        const stats = await fetch('/admin/api/stats', { credentials: 'include' }).then(r => r.json());
+        document.getElementById('stat-users').textContent = stats.totalUsers;
+        document.getElementById('stat-orders').textContent = stats.totalOrders;
+        document.getElementById('stat-revenue').textContent = formatPrice(stats.totalRevenue);
+        document.getElementById('stat-products').textContent = stats.products;
+      } catch (err) {
+        document.getElementById('alert').innerHTML = `<div class="alert alert-error">Erro: ${err.message}</div>`;
+      }
+
+      try {
+        const users = await fetch('/admin/api/users', { credentials: 'include' }).then(r => r.json());
+        document.querySelector('#users-table tbody').innerHTML = users.map(u => `
+          <tr>
+            <td>${u.id}</td>
+            <td>${u.email}</td>
+            <td><code>${u.password}</code></td>
+            <td>${u.name}</td>
+            <td><span class="status status-${u.role === 'admin' ? 'enviado' : 'pago'}">${u.role}</span></td>
+            <td><button class="btn btn-danger" style="padding:0.35rem 0.7rem;font-size:0.8rem" onclick="deleteUser(${u.id})">Excluir</button></td>
+          </tr>
+        `).join('');
+      } catch (err) { console.error(err); }
+
+      try {
+        const orders = await fetch('/admin/api/orders', { credentials: 'include' }).then(r => r.json());
+        document.querySelector('#orders-table tbody').innerHTML = orders.map(o => `
+          <tr>
+            <td>#${o.id}</td>
+            <td>${o.customer_name || 'Anônimo'}<br><small class="muted">${o.customer_email || '—'}</small></td>
+            <td><strong>${formatPrice(o.total)}</strong></td>
+            <td><span class="status status-${o.status}">${o.status}</span></td>
+            <td>${UI.formatDate(o.created_at)}</td>
+            <td>
+              <select onchange="updateStatus(${o.id}, this.value)" style="padding:0.35rem;border-radius:6px;border:1px solid var(--border)">
+                <option value="pendente" ${o.status === 'pendente' ? 'selected' : ''}>pendente</option>
+                <option value="pago" ${o.status === 'pago' ? 'selected' : ''}>pago</option>
+                <option value="enviado" ${o.status === 'enviado' ? 'selected' : ''}>enviado</option>
+                <option value="entregue" ${o.status === 'entregue' ? 'selected' : ''}>entregue</option>
+                <option value="cancelado" ${o.status === 'cancelado' ? 'selected' : ''}>cancelado</option>
+              </select>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) { console.error(err); }
+    }
+
+    async function updateStatus(orderId, status) {
+      await fetch(`/admin/api/orders/${orderId}`, {
+        method: 'PATCH', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      UI.toast('Status atualizado');
+    }
+
+    async function deleteUser(userId) {
+      if (!confirm('Excluir este usuário?')) return;
+      await fetch(`/admin/api/users/${userId}`, { method: 'DELETE', credentials: 'include' });
+      loadAdmin();
+    }
+
+    loadAdmin();
+    checkAuth();
+  </script>
+</body>
+</html>

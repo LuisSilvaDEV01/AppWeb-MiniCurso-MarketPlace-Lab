@@ -1,0 +1,21 @@
+{
+  "name": "marketplace-inseguro-lab",
+  "version": "1.0.0",
+  "description": "Marketplace propositalmente inseguro para minicurso de Desenvolvimento Seguro com IA",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["security", "owasp", "lab", "education"],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
+    "express-session": "^1.18.1",
+    "sql.js": "^1.12.0"
+  }
+}

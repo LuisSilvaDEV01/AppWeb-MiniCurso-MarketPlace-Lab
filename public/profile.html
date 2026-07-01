@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minha Conta — TechMart</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="page-wrap">
+    <h1 class="page-title">Minha Conta</h1>
+    <p class="page-subtitle">Gerencie seus dados pessoais</p>
+    <div id="profile-content">Carregando...</div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/api.js"></script>
+  <script>
+    Layout.init('profile');
+
+    async function loadProfile() {
+      const container = document.getElementById('profile-content');
+      try {
+        const user = await API.getMe();
+        container.innerHTML = `
+          <div class="profile-grid">
+            <div class="profile-sidebar">
+              <div class="profile-avatar-lg">${user.name.charAt(0).toUpperCase()}</div>
+              <div class="profile-name">${user.name}</div>
+              <div class="profile-email">${user.email}</div>
+              <span class="profile-role">${user.role}</span>
+            </div>
+
+            <div class="form-card form-card-wide" style="margin:0">
+              <h3 style="margin-bottom:1.5rem">Editar perfil</h3>
+              <div id="profile-alert"></div>
+              <form id="profile-form">
+                <div class="form-group">
+                  <label for="name">Nome completo</label>
+                  <input type="text" id="name" value="${user.name}" required>
+                </div>
+                <div class="form-group">
+                  <label for="email">Email</label>
+                  <input type="email" id="email" value="${user.email}" required>
+                </div>
+                <div class="form-group">
+                  <label for="role">Tipo de conta</label>
+                  <select id="role">
+                    <option value="user" ${user.role === 'user' ? 'selected' : ''}>Cliente</option>
+                    <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Administrador</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Salvar alterações</button>
+              </form>
+            </div>
+          </div>`;
+      } catch {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">🔒</div>
+            <p>Faça login para acessar sua conta.</p>
+            <a href="/login.html" class="btn btn-primary" style="margin-top:1rem">Entrar</a>
+          </div>`;
+      }
+    }
+
+    document.addEventListener('submit', async (e) => {
+      if (e.target.id !== 'profile-form') return;
+      e.preventDefault();
+      const alertEl = document.getElementById('profile-alert');
+      try {
+        const data = await API.updateProfile({
+          name: document.getElementById('name').value,
+          email: document.getElementById('email').value,
+          role: document.getElementById('role').value
+        });
+        alertEl.innerHTML = `<div class="alert alert-success">Perfil atualizado com sucesso!</div>`;
+        UI.toast('Perfil salvo!');
+        checkAuth();
+      } catch (err) {
+        alertEl.innerHTML = `<div class="alert alert-error">${err.error || 'Erro ao salvar'}</div>`;
+      }
+    });
+
+    loadProfile();
+  </script>
+</body>
+</html>

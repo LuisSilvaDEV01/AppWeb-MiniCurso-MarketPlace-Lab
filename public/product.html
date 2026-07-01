@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Produto — TechMart</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="page-wrap">
+    <div id="product-detail">Carregando...</div>
+
+    <div class="reviews-section" id="reviews-section" style="display:none">
+      <h2>Avaliações dos clientes</h2>
+      <div id="reviews-list"></div>
+
+      <div class="form-card form-card-wide" style="margin-top:2rem">
+        <h3 style="margin-bottom:1.25rem">Deixe sua avaliação</h3>
+        <form id="review-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="author">Seu nome</label>
+              <input type="text" id="author" placeholder="Como quer ser identificado">
+            </div>
+            <div class="form-group">
+              <label>Avaliação</label>
+              <div class="rating-input" id="rating-input">
+                <span data-rating="1">★</span>
+                <span data-rating="2">★</span>
+                <span data-rating="3">★</span>
+                <span data-rating="4">★</span>
+                <span data-rating="5" class="selected">★</span>
+              </div>
+              <input type="hidden" id="rating" value="5">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="content">Comentário</label>
+            <textarea id="content" rows="3" placeholder="Conte sua experiência com o produto..." required></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Publicar avaliação</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/cart.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const productId = params.get('id');
+    let currentProduct = null;
+
+    Layout.init('');
+
+    // Rating interativo
+    document.getElementById('rating-input')?.addEventListener('click', e => {
+      const star = e.target.closest('[data-rating]');
+      if (!star) return;
+      const val = star.dataset.rating;
+      document.getElementById('rating').value = val;
+      document.querySelectorAll('#rating-input span').forEach(s => {
+        s.classList.toggle('selected', parseInt(s.dataset.rating) <= parseInt(val));
+      });
+    });
+
+    async function loadProduct() {
+      const container = document.getElementById('product-detail');
+      if (!productId) {
+        container.innerHTML = '<div class="alert alert-error">Produto não encontrado.</div>';
+        return;
+      }
+
+      try {
+        const product = await API.getProduct(productId);
+        currentProduct = product;
+        const meta = UI.getCategoryMeta(product.category);
+
+        container.innerHTML = `
+          <div class="product-detail-grid">
+            <div>${UI.productImageHtml(product, 'detail')}</div>
+            <div class="product-detail-info">
+              <div class="product-category">${meta.label}</div>
+              <h1>${product.name}</h1>
+              <div class="rating-row">
+                ${product.avgRating ? UI.renderStars(product.avgRating) : UI.renderStars(5)}
+                <span class="rating-count">${product.reviewCount || 0} avaliação(ões)</span>
+              </div>
+              <div class="price-lg">${formatPrice(product.price)}</div>
+              <p style="color:var(--success);font-weight:600;margin-bottom:1.5rem">✓ Em estoque — entrega em 3-5 dias úteis</p>
+              <div id="description" class="description-full"></div>
+              <div style="display:flex;gap:1rem;flex-wrap:wrap">
+                <button class="btn btn-primary" style="padding:0.85rem 2rem;font-size:1rem" onclick="addToCart()">
+                  🛒 Adicionar ao carrinho
+                </button>
+                <a href="/cart.html" class="btn btn-outline" style="padding:0.85rem 2rem;font-size:1rem">Ir ao carrinho</a>
+              </div>
+            </div>
+          </div>`;
+
+        // VULNERABILIDADE Task 07: innerHTML renderiza HTML/script sem escape
+        document.getElementById('description').innerHTML = product.description || 'Sem descrição.';
+
+        renderReviews(product.reviews || []);
+        document.getElementById('reviews-section').style.display = 'block';
+      } catch (err) {
+        container.innerHTML = `<div class="alert alert-error">${err.error || 'Produto não encontrado'}</div>`;
+      }
+    }
+
+    function renderReviews(reviews) {
+      const list = document.getElementById('reviews-list');
+      if (reviews.length === 0) {
+        list.innerHTML = '<p class="empty-state" style="padding:2rem">Seja o primeiro a avaliar este produto.</p>';
+        return;
+      }
+      list.innerHTML = reviews.map(r => `
+        <div class="review-card">
+          <div class="review-card-header">
+            <span class="author">${r.author_name}</span>
+            ${UI.renderStars(r.rating || 5)}
+          </div>
+          <div class="content">${r.content}</div>
+        </div>
+      `).join('');
+    }
+
+    function addToCart() {
+      if (!currentProduct) return;
+      Cart.add(currentProduct);
+      UI.toast(`"${currentProduct.name}" adicionado ao carrinho!`);
+      updateCartBadge();
+    }
+
+    document.getElementById('review-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const author = document.getElementById('author').value;
+      const content = document.getElementById('content').value;
+      const rating = document.getElementById('rating').value;
+      try {
+        await API.addReview(productId, author, content, rating);
+        document.getElementById('content').value = '';
+        UI.toast('Avaliação publicada!');
+        loadProduct();
+      } catch (err) {
+        UI.toast(err.error || 'Erro ao enviar avaliação', 'error');
+      }
+    });
+
+    loadProduct();
+  </script>
+</body>
+</html>

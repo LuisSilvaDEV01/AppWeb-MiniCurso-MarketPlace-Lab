@@ -1,0 +1,7 @@
+node_modules
+db/marketplace.db
+.git
+.gitignore
+*.log
+.DS_Store
+docs/GABARITO-INSTRUTOR.md

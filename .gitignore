@@ -1,0 +1,4 @@
+node_modules/
+db/marketplace.db
+*.log
+.DS_Store

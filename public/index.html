@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TechMart — Tecnologia com os melhores preços</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <h1>Tecnologia que cabe no seu bolso</h1>
+      <p>Fones, notebooks, periféricos e acessórios com entrega rápida para todo o Brasil.</p>
+      <div class="search-bar">
+        <input type="text" id="search-input" placeholder="Buscar produtos...">
+        <button onclick="applyFilters()">Buscar</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="page-wrap">
+    <div class="category-pills" id="category-pills">
+      <button class="pill active" data-category="todos">Todos</button>
+    </div>
+
+    <div class="section-header">
+      <h2 id="section-title">Destaques</h2>
+      <span id="product-count" class="muted"></span>
+    </div>
+
+    <div id="products" class="products-grid">
+      <p class="empty-state">Carregando produtos...</p>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/cart.js"></script>
+  <script>
+    let allProducts = [];
+    let activeCategory = 'todos';
+
+    Layout.init('home');
+
+    async function loadCategories() {
+      try {
+        const cats = await API.getCategories();
+        const container = document.getElementById('category-pills');
+        cats.forEach(c => {
+          const btn = document.createElement('button');
+          btn.className = 'pill';
+          btn.dataset.category = c.id;
+          btn.textContent = `${c.label} (${c.count})`;
+          btn.onclick = () => filterCategory(c.id);
+          container.appendChild(btn);
+        });
+        container.querySelector('[data-category="todos"]').onclick = () => filterCategory('todos');
+      } catch (e) { /* silencioso */ }
+    }
+
+    function filterCategory(cat) {
+      activeCategory = cat;
+      document.querySelectorAll('.pill').forEach(p => {
+        p.classList.toggle('active', p.dataset.category === cat);
+      });
+      applyFilters();
+    }
+
+    async function loadProducts() {
+      try {
+        allProducts = await API.getProducts();
+        applyFilters();
+      } catch (err) {
+        document.getElementById('products').innerHTML =
+          `<div class="alert alert-error">Erro ao carregar produtos.</div>`;
+      }
+    }
+
+    function applyFilters() {
+      const q = document.getElementById('search-input').value.toLowerCase().trim();
+      let filtered = [...allProducts];
+
+      if (activeCategory !== 'todos') {
+        filtered = filtered.filter(p => p.category === activeCategory);
+      }
+      if (q) {
+        filtered = filtered.filter(p =>
+          p.name.toLowerCase().includes(q) ||
+          (p.description && p.description.toLowerCase().includes(q))
+        );
+      }
+
+      renderProducts(filtered);
+    }
+
+    function renderProducts(products) {
+      const container = document.getElementById('products');
+      document.getElementById('product-count').textContent = `${products.length} produto(s)`;
+
+      if (products.length === 0) {
+        container.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><p>Nenhum produto encontrado.</p></div>`;
+        return;
+      }
+
+      container.innerHTML = products.map(p => {
+        const meta = UI.getCategoryMeta(p.category);
+        return `
+          <article class="product-card">
+            ${UI.productImageHtml(p)}
+            <div class="product-card-body">
+              <div class="product-category">${meta.label}</div>
+              <h3>${p.name}</h3>
+              <div class="description">${p.description || ''}</div>
+              <div class="price">${formatPrice(p.price)}<small>à vista no Pix</small></div>
+              <div class="card-actions">
+                <a href="/product.html?id=${p.id}" class="btn btn-outline" style="flex:1;text-align:center">Detalhes</a>
+                <button class="btn btn-primary" style="flex:1" onclick="addToCart(${p.id})">Comprar</button>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    async function addToCart(id) {
+      const product = allProducts.find(p => p.id === id) || await API.getProduct(id);
+      Cart.add(product);
+      UI.toast(`"${product.name}" adicionado ao carrinho!`);
+      updateCartBadge();
+    }
+
+    document.getElementById('search-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') applyFilters();
+    });
+
+    loadCategories();
+    loadProducts();
+  </script>
+</body>
+</html>

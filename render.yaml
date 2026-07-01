@@ -1,0 +1,18 @@
+# Blueprint Render — deploy da versão insegura para diagnóstico (Fase 1)
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: marketplace-lab
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LAB_AUTH_USER
+        sync: false
+      - key: LAB_AUTH_PASSWORD
+        generateValue: true

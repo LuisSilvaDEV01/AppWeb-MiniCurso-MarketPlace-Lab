@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meus Pedidos — TechMart</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main class="page-wrap">
+    <h1 class="page-title">Meus Pedidos</h1>
+    <p class="page-subtitle">Acompanhe suas compras e status de entrega</p>
+    <div id="orders-list">Carregando...</div>
+    <div id="order-detail"></div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/js/ui.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/api.js"></script>
+  <script>
+    Layout.init('orders');
+
+    async function loadOrders() {
+      const container = document.getElementById('orders-list');
+      try {
+        const orders = await API.getOrders();
+        if (orders.length === 0) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon">📦</div>
+              <p>Você ainda não fez nenhum pedido.</p>
+              <a href="/" class="btn btn-primary" style="margin-top:1rem">Começar a comprar</a>
+            </div>`;
+          return;
+        }
+        container.innerHTML = `
+          <div class="orders-list">
+            ${orders.map(o => `
+              <div class="order-card" onclick="viewOrder(${o.id})">
+                <div class="order-card-header">
+                  <div>
+                    <div class="order-card-id">Pedido #${o.id}</div>
+                    <div class="order-card-date">${UI.formatDate(o.created_at)}</div>
+                  </div>
+                  <span class="status status-${o.status}">${o.status}</span>
+                </div>
+                ${UI.orderTimeline(o.status)}
+                <div class="order-card-footer">
+                  <span class="muted">${o.shipping_address ? '📍 ' + o.shipping_address.split('—')[0].trim() : 'Sem endereço'}</span>
+                  <strong>${formatPrice(o.total)}</strong>
+                </div>
+              </div>
+            `).join('')}
+          </div>`;
+      } catch (err) {
+        container.innerHTML = `<div class="alert alert-error">${err.error || 'Erro ao carregar pedidos'}</div>`;
+      }
+    }
+
+    async function viewOrder(id) {
+      const detail = document.getElementById('order-detail');
+      try {
+        const order = await API.getOrder(id);
+        detail.innerHTML = `
+          <div class="order-detail-panel">
+            <h2>Pedido #${order.id}</h2>
+            ${UI.orderTimeline(order.status)}
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1.5rem 0">
+              <div>
+                <p class="muted" style="font-size:0.8rem;text-transform:uppercase;margin-bottom:0.25rem">Cliente</p>
+                <p><strong>${order.customer?.name || 'Anônimo'}</strong><br>${order.customer?.email || '—'}</p>
+              </div>
+              <div>
+                <p class="muted" style="font-size:0.8rem;text-transform:uppercase;margin-bottom:0.25rem">Entrega</p>
+                <p>${order.shipping_address || 'Endereço não informado'}</p>
+              </div>
+            </div>
+            <h3 style="margin-bottom:0.75rem">Itens</h3>
+            <ul class="order-items-list">
+              ${order.items.map(i => `
+                <li><span>${i.name} × ${i.quantity}</span><span>${formatPrice(i.unit_price * i.quantity)}</span></li>
+              `).join('')}
+            </ul>
+            <div class="checkout-line total"><span>Total pago</span><span>${formatPrice(order.total)}</span></div>
+          </div>`;
+        detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        detail.innerHTML = `<div class="alert alert-error">${err.error || 'Pedido não encontrado'}</div>`;
+      }
+    }
+
+    loadOrders();
+  </script>
+</body>
+</html>
